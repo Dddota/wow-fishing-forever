@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from wowfish.assets import CLIP_NAMES
-from wowfish.gui.presenter import ScoreTrace
+from wowfish.gui.presenter import ScoreTrace, clip_label
 from wowfish.vision.region import clamp
 
 # One colour per clip, fixed in CLIP_NAMES order. Validated as a set on the bootstrap-dark
@@ -81,7 +81,7 @@ class ScoreGraph:
             x0, x1, y0, y1 = self._box
             c.create_text(
                 (x0 + x1) / 2, (y0 + y1) / 2, fill=MUTED, font=FONT, width=x1 - x0,
-                text="The clip scores show here once the gear icon is detected",
+                text="认出齿轮图标之后，这里会显示每一次比对的分数",
             )  # fmt: skip
         if tr is not None:
             self._outcome(tr)  # under the lines, so the bite's own line stays visible
@@ -98,7 +98,7 @@ class ScoreGraph:
             if x > GAP and x + item_w > width - GAP:
                 x, y = float(GAP), y + self._lh
             c.create_line(x, y, x + SWATCH, y, fill=CLIP_COLORS[name], width=3)
-            c.create_text(x + SWATCH + GAP, y, text=name, anchor="w", fill=TEXT, font=FONT)
+            c.create_text(x + SWATCH + GAP, y, text=clip_label(name), anchor="w", fill=TEXT, font=FONT)
             x += item_w + 3 * GAP
         return int(y + self._lh / 2)
 
@@ -134,7 +134,7 @@ class ScoreGraph:
         y = self._y(tr.threshold)
         self.canvas.create_line(x0, y, x1, y, fill=MUTED, dash=(6, 4))
         self.canvas.create_text(
-            x1, y - 3, text=f"threshold {tr.threshold:.2f}", anchor="se", fill=MUTED, font=FONT
+            x1, y - 3, text=f"阈值 {tr.threshold:.2f}", anchor="se", fill=MUTED, font=FONT
         )
 
     def _outcome(self, tr: ScoreTrace) -> None:
@@ -147,11 +147,11 @@ class ScoreGraph:
             right = x > (x0 + x1) / 2  # keep the label inside the plot
             self.canvas.create_text(
                 x - GAP if right else x + GAP, y0, anchor="ne" if right else "nw",
-                text=f"bite {score:.2f} {clip}", fill=TEXT, font=FONT,
+                text=f"咬钩 {score:.2f} {clip}", fill=TEXT, font=FONT,
             )  # fmt: skip
         elif tr.timed_out:
             self.canvas.create_text(
-                x1, y0, anchor="ne", fill=MUTED, font=FONT, text=f"no splash in {self._span:g} s"
+                x1, y0, anchor="ne", fill=MUTED, font=FONT, text=f"{self._span:g} 秒内没有水花"
             )
 
     # -- hover -------------------------------------------------------------------------------

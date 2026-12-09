@@ -156,19 +156,19 @@ class FishingEngine:
             self._last_audio = now
             self.behavior.start(now)
         if self._stop:
-            self._finish("user")
+            self._finish("手动停止")
             return
         if self._time_up() and not (self.cfg.game.quit_key and self.state in BUSY):
             # with a quit key, the cast in hand finishes first (no new one starts): the quit
             # comes between casts, not mid-cast or while looting
             self._quit_game()
-            self._finish("user" if self._stop else "session limit")
+            self._finish("手动停止" if self._stop else "到达时间上限")
             return
         try:
             self._step(now)
         except Exception as e:  # a collaborator broke; say so and stop rather than spin
             self._emit(ev.Error(self._t(), f"{type(e).__name__}: {e}"))
-            self._finish("error")
+            self._finish("出错")
 
     # -- the loop body -----------------------------------------------------------------------
 
@@ -230,7 +230,7 @@ class FishingEngine:
             return
         self._resume_state = resume
         self.state = State.PAUSED
-        reason = f"{self.window.title} is not the focused window; click into the game"
+        reason = f"{self.window.title} 不是当前窗口，点一下游戏窗口"
         self._emit(ev.Paused(self._t(), reason))
 
     def _borrow_focus(self) -> bool:
@@ -303,8 +303,8 @@ class FishingEngine:
         limit = self.cfg.run.icon_timeout_s
         self._change(
             State.CASTING,
-            f"Pressed {key} to cast",
-            f"Looking for the gear icon over the bobber for up to {limit:g} s",
+            f"按了 {key} 抛竿",
+            f"正在找鱼漂上的齿轮图标，最多等 {limit:g} 秒",
         )
 
     def _acquire(self, now: float) -> None:
@@ -346,14 +346,14 @@ class FishingEngine:
             detail = ""
             if self._scan_s > 0 and not self._scan_in_time:
                 detail = (
-                    f"a scan took {self._scan_s:.1f} s, longer than the "
-                    f"{self.cfg.run.icon_timeout_s:g} s allowed; shrink the icon detection zone"
+                    f"一次扫描用了 {self._scan_s:.1f} 秒，超过允许的 "
+                    f"{self.cfg.run.icon_timeout_s:g} 秒；把图标检测框缩小一些"
                 )
             self._emit(ev.Timeout(self._t(), "icon", self.cfg.run.icon_timeout_s, detail))
             self._icon_timeouts += 1
             if self._icon_timeouts >= RESWEEP_AFTER_TIMEOUTS:
                 self._sweeping = True
-            self._miss(f"No gear icon: {detail}" if detail else "No gear icon over the bobber")
+            self._miss(f"没找到齿轮图标：{detail}" if detail else "鱼漂上没有齿轮图标")
 
     def _note_candidate(self, m: IconMatch | None) -> None:
         if m is not None and m.score > 0:
@@ -391,8 +391,8 @@ class FishingEngine:
         self._last_listen = self._last_scores_sent = self._clock()
         self._change(
             State.WAIT_BITE,
-            f"Gear icon detected at ({m.x}, {m.y})",
-            f"Waiting for a splash; will press {self.cfg.game.interact_key} when I hear one",
+            f"发现齿轮图标（{m.x}, {m.y}）",
+            f"等水花声；听到就按 {self.cfg.game.interact_key}",
         )
 
     def _wait_bite(self, now: float, bites: list[Any]) -> None:
@@ -404,7 +404,7 @@ class FishingEngine:
             )  # fmt: skip
             self._emit(ev.BiteHeard(self._t(), bite.clip, float(bite.score)))
             if self.behavior.skip_bite():
-                self._miss("Let this bite go on purpose")
+                self._miss("故意放过这一口（假装没看见）")
                 return
             self._wait(self.behavior.reaction_s())
             if self._stop:
@@ -418,20 +418,20 @@ class FishingEngine:
             self._last_box_grab = -math.inf
             self._change(
                 State.INTERACT,
-                f"Heard the splash ({bite.score:.2f}), pressed {key}",
-                "Waiting for the bobber to go away so Auto Loot can finish",
+                f"听到水花（{bite.score:.2f}），按了 {key}",
+                "等鱼漂消失，好让自动拾取把鱼捡起来",
             )
             return
         seen = self._track(now)
         if seen is False and self._misses >= self.lost_after:
             self._emit(ev.IconLost(self._t()))
-            self._miss("Lost sight of the gear icon")
+            self._miss("跟丢了齿轮图标")
             return
         if now - self._t_cast > self.cfg.run.cast_timeout_s:
             clip, score = self._best_heard
-            detail = f"best match {score:.2f} ({clip})" if clip else "nothing matched"
+            detail = f"最佳匹配 {score:.2f}（{clip}）" if clip else "什么都没匹配上"
             self._emit(ev.Timeout(self._t(), "bite", self.cfg.run.cast_timeout_s, detail))
-            self._miss("No splash heard")
+            self._miss("没听到水花声")
 
     def _after_interact(self, now: float) -> None:
         seen = self._track(now)
@@ -441,11 +441,11 @@ class FishingEngine:
                 self.stats.bites_heard, self._elapsed(),
             )  # fmt: skip
             self._emit(ev.Caught(self._t()))
-            self._pause_then_idle("Caught something; the bobber is gone")
+            self._pause_then_idle("钓到了，鱼漂不见了")
             return
         if now - self._t_interact > self.cfg.run.loot_timeout_s:
             self._emit(ev.Timeout(self._t(), "loot", self.cfg.run.loot_timeout_s))
-            self._miss("The bobber did not go away after Interact")
+            self._miss("按了交互键鱼漂也没消失")
 
     # -- lure --------------------------------------------------------------------------------
 
@@ -461,8 +461,8 @@ class FishingEngine:
         self._press(key, "lure")
         self._change(
             State.IDLE,
-            f"Pressed {key} to put the lure on the pole",
-            f"Casting in {wait:g} s; the lure is renewed every {self.cfg.game.lure_minutes:g} min",
+            f"按了 {key} 上鱼饵",
+            f"{wait:g} 秒后抛竿；每 {self.cfg.game.lure_minutes:g} 分钟补一次鱼饵",
         )
         self._wait(wait)
         self._lure_at = self._clock()
@@ -504,7 +504,7 @@ class FishingEngine:
                 if not self._ready_to_press():
                     self._emit(
                         ev.Error(
-                            self._t(), "time is up, but the game is not focused; left it running"
+                            self._t(), "时间到了，但游戏不在前台，就没去关它"
                         )
                     )
                     return
@@ -513,24 +513,24 @@ class FishingEngine:
                     return  # nothing to watch the window with
                 self._change(
                     State.IDLE,
-                    f"Time is up; pressed {key} to quit the game",
-                    f"Waiting up to {QUIT_WAIT_S:g} s for the game to close",
+                    f"时间到，按了 {key} 关闭游戏",
+                    f"最多等 {QUIT_WAIT_S:g} 秒让游戏窗口关掉",
                 )
                 if self._wait_for_game_to_close():
                     self._borrowed = False  # no game left to switch away from
-                    self._change(State.IDLE, "The game closed", "Stopping")
+                    self._change(State.IDLE, "游戏已关闭", "正在停止")
                     return
                 if self._stop:
                     return
             self._emit(
                 ev.Error(
                     self._t(),
-                    f"pressed {key} {QUIT_TRIES} times, but the game is still open; "
-                    "is the /quit macro on that key?",
+                    f"按了 {QUIT_TRIES} 次 {key}，游戏还开着；"
+                    "那个键上真的绑了 /quit 宏吗？",
                 )
             )
         except Exception as e:
-            self._emit(ev.Error(self._t(), f"could not quit the game: {type(e).__name__}: {e}"))
+            self._emit(ev.Error(self._t(), f"关不掉游戏：{type(e).__name__}: {e}"))
 
     def _wait_for_game_to_close(self) -> bool:
         """Look for the game window every second for up to QUIT_WAIT_S; True once it is gone."""
@@ -561,11 +561,11 @@ class FishingEngine:
         if rest > 0 and self.session_s != 0:  # a break never outlasts the session
             rest = min(rest, max(0.0, self.session_s - self._elapsed()))
         if self._time_up():
-            nxt = "Time is up; quitting the game" if self.cfg.game.quit_key else "Time is up"
+            nxt = "时间到，正在关闭游戏" if self.cfg.game.quit_key else "时间到"
         elif rest > 0:
-            nxt = f"Taking a {rest / 60:.1f} min break, then casting again"
+            nxt = f"休息 {rest / 60:.1f} 分钟，然后再抛"
         else:
-            nxt = f"Casting again in {pause:.1f} s"
+            nxt = f"{pause:.1f} 秒后重新抛竿"
         self._change(State.IDLE, did, nxt)
         self._icon_xy = self._candidate = None
         if rest > 0:
@@ -691,12 +691,11 @@ def unsupported_platform() -> str:
         return ""
     if sys.platform == "linux" and not os.environ.get("DISPLAY"):
         return (
-            "DISPLAY is not set; the bot needs X11, Xwayland, or Hyprland "
-            "(log into a session with one)"
+            "没有设置 DISPLAY；这个程序需要 X11、Xwayland 或 Hyprland 会话"
+            "（请登录一个带其中之一的环境）"
         )
     return (
-        "the bot is not supported yet on this platform "
-        "(Linux X11/Xwayland/Hyprland, Windows, and macOS only)"
+        "这个平台还不支持（目前只支持 Linux X11/Xwayland/Hyprland、Windows 和 macOS）"
     )
 
 
@@ -749,10 +748,10 @@ def build_engine(
 
     problems = preflight_problems(request=True)
     if problems:
-        raise RuntimeError("; ".join(problems))
+        raise RuntimeError("；".join(problems))
     current = refresh_window(window)
     if current is None:
-        raise RuntimeError(f"{window.title!r} is no longer open; pick it again")
+        raise RuntimeError(f"窗口 {window.title!r} 已经关掉了；重新选一次")
     window = current
     templates = load_icon_templates()
 

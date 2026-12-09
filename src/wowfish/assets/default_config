@@ -1,6 +1,8 @@
 # wowfish configuration. Delete any line to go back to its default.
 
 [game]
+# The window's own title: what the taskbar and Alt-Tab show.
+window_title = "UU加速器"
 # Keybind for the Fishing ability on your action bar.
 cast_key = "1"
 # Keybind for Interact With Target (Options > Keybindings > Targeting).

@@ -117,8 +117,8 @@ class Stats(Event):
     def as_line(self) -> str:
         m, s = divmod(int(self.elapsed_s), 60)
         return (
-            f"casts {self.casts}, catches {self.catches}, misses {self.misses}, "
-            f"bites {self.bites_heard}, {m:02d}:{s:02d}"
+            f"抛竿 {self.casts}，收获 {self.catches}，失手 {self.misses}，"
+            f"听到咬钩 {self.bites_heard}，用时 {m:02d}:{s:02d}"
         )
 
 

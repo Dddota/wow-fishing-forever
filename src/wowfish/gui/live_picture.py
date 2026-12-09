@@ -16,7 +16,7 @@ from wowfish.vision.region import Region
 WIDTH, HEIGHT = 640, 360  # the size asked for; the layout gives more as the window grows
 ZONE_COLOR = "#ffc107"  # bootstrap warning yellow: shows on water, grass and the dark UI
 ZONE_STOPPED = "#9aa0a6"  # grey: the bot is stopped and the zone cannot be dragged
-ZONE_NAME = "Icon detection zone"
+ZONE_NAME = "图标检测框"
 GEAR_COLOR = "#00c800"  # the gear the bot is following
 MATCH_COLOR = "#ff8c00"  # the best match so far, while it is still looking
 SCAN_BAR = 6  # px height of the scan bar along the zone's bottom edge
@@ -45,7 +45,7 @@ class LivePicture:
         self._resize: str | None = None  # the pending redraw after a resize, if any
         self._image = self.canvas.create_image(0, 0, anchor="nw")
         self._note = self.canvas.create_text(
-            WIDTH // 2, HEIGHT // 2, text="No picture yet. Press Start.", fill=MUTED, font=FONT
+            WIDTH // 2, HEIGHT // 2, text="还没有画面。点「开始」。", fill=MUTED, font=FONT
         )
         self.canvas.bind("<Configure>", self._resized)
         self.canvas.bind("<ButtonPress-1>", self._press)

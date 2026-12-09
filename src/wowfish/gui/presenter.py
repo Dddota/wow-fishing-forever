@@ -20,55 +20,82 @@ from wowfish.vision.region import FULL, Region
 
 PREVIEW_S = 0.2  # the Fish tab's live picture: five a second
 
+# The state names the engine uses, in the words the GUI shows.
+_STATE_CN = {
+    "IDLE": "空闲",
+    "CASTING": "抛竿",
+    "WAIT_BITE": "等咬钩",
+    "INTERACT": "收杆",
+    "PAUSED": "暂停",
+    "STOPPED": "已停止",
+}
+
+
+def state_label(name: str) -> str:
+    return _STATE_CN.get(name, name)
+
+
+# The audio clips the detector listens for, named as the game's own sounds.
+_CLIP_CN = {
+    "fishingbobber_1": "水花1",
+    "fishingbobber_2": "水花2",
+    "fishingbobber_3": "水花3",
+    "fishbite": "咬钩声",
+}
+
+
+def clip_label(name: str) -> str:
+    return _CLIP_CN.get(name, name)
+
 
 def describe(event: ev.Event) -> str:
     """One line per event; the console and the GUI say the same thing."""
     match event:
         case ev.StateChanged(did=did, next=nxt):
-            return f"{did}. {nxt}."
+            return f"{did}。{nxt}。"
         case ev.IconFound(score=score, where=(x, y)):
-            return f"Gear icon detected at ({x}, {y}), score {score:.2f}"
+            return f"找到齿轮图标（{x}, {y}），分数 {score:.2f}"
         case ev.Calibrated(size=size, score=score):
-            return f"Measured the gear icon at {size} px (score {score:.2f})"
+            return f"量到齿轮图标 {size} px（分数 {score:.2f}）"
         case ev.IconLost():
-            return "Lost sight of the gear icon"
+            return "丢失齿轮图标"
         case ev.BiteHeard(clip=clip, score=score):
-            return f"Heard the splash ({score:.2f}, {clip})"
+            return f"听到水花声（{score:.2f}，{clip_label(clip)}）"
         case ev.KeyPressed(key=key, why="cast"):
-            return f"Pressed {key} to cast"
+            return f"按 {key} 抛竿"
         case ev.KeyPressed(key=key, why="jump"):
-            return f"Pressed {key} to jump"
+            return f"按 {key} 跳一下"
         case ev.KeyPressed(key=key, why="quit"):
-            return f"Pressed {key} to quit the game"
+            return f"按 {key} 关闭游戏"
         case ev.KeyPressed(key=key, why="lure"):
-            return f"Pressed {key} to put the lure on"
+            return f"按 {key} 上鱼饵"
         case ev.KeyPressed(key=key):
-            return f"Pressed {key} to interact"
+            return f"按 {key} 收杆"
         case ev.Caught():
-            return "Caught something; the bobber is gone"
+            return "钓到了，鱼漂不见了"
         case ev.Timeout(what="icon", after_s=s, detail=detail) if detail:
-            return f"No gear icon within {s:g} s: {detail}; recasting"
+            return f"{s:g} 秒内没找到齿轮图标：{detail}；重新抛竿"
         case ev.Timeout(what="icon", after_s=s):
-            return f"No gear icon within {s:g} s; recasting"
+            return f"{s:g} 秒内没找到齿轮图标；重新抛竿"
         case ev.Timeout(what="bite", after_s=s, detail=detail) if detail:
-            return f"No splash within {s:g} s; {detail}; recasting"
+            return f"{s:g} 秒内没听到水花声；{detail}；重新抛竿"
         case ev.Timeout(what="bite", after_s=s):
-            return f"No splash within {s:g} s; recasting"
+            return f"{s:g} 秒内没听到水花声；重新抛竿"
         case ev.Listening(best_clip=clip, best_score=score, threshold=threshold):
-            which = f" ({clip})" if clip else ""  # no clip: everything so far was silence
-            return f"Best match so far {max(score, 0.0):.2f}{which}; threshold {threshold:.2f}"
+            which = f"（{clip_label(clip)}）" if clip else ""  # no clip: everything so far was silence
+            return f"目前最佳匹配 {max(score, 0.0):.2f}{which}；阈值 {threshold:.2f}"
         case ev.Timeout(after_s=s):
-            return f"Bobber still there {s:g} s after Interact; recasting"
+            return f"按了交互键 {s:g} 秒后鱼漂还在；重新抛竿"
         case ev.Paused(reason=reason):
-            return f"Paused: {reason}"
+            return f"暂停：{reason}"
         case ev.Resumed():
-            return "Resumed"
+            return "继续"
         case ev.Stats():
             return event.as_line()
         case ev.Error(message=message):
-            return f"Error: {message}"
+            return f"出错：{message}"
         case ev.Stopped(reason=reason):
-            return f"Stopped ({reason})"
+            return f"已停止（{reason}）"
     return type(event).__name__
 
 
@@ -112,8 +139,8 @@ class Presenter:
         self._failures: queue.Queue[str] = queue.Queue()  # what Start could not do
         self._thread: EngineThread | None = None
         self.state = State.IDLE.name
-        self.did = "Not started"
-        self.next = "Press Start when the game is at the water"
+        self.did = "还没开始"
+        self.next = "人在水边就点「开始」"
         self.stats = ev.Stats(0.0).as_line()
         self.preview: ev.Preview | None = None
         self._before_pause: tuple[str, str, str] | None = None
@@ -134,7 +161,9 @@ class Presenter:
         quit_, lure = keys.normalize_key(quit_key), keys.normalize_key(lure_key)  # "" = none
         for name in (cast, interact, *(k for k in (quit_, lure) if k)):
             if not keys.is_supported_key(name):
-                raise ValueError(f"unsupported key {name!r}: use a letter, digit, F1-F12, or space")
+                raise ValueError(
+                    f"不支持的按键 {name!r}：只能用字母、数字、F1-F12 或 space"
+                )
         self.reload()
         game = replace(
             self.cfg.game, cast_key=cast, interact_key=interact, quit_key=quit_, lure_key=lure
@@ -142,9 +171,22 @@ class Presenter:
         save_config(replace(self.cfg, game=game))
         self.reload()
 
+    def save_window_title(self, title: str) -> str:
+        """Save the window's own title and return it, so the caller can retitle the window."""
+        name = title.strip()
+        if not name:
+            raise ValueError("窗口名称不能为空")
+        if len(name) > 80:
+            raise ValueError("窗口名称最多 80 个字")
+        self.reload()
+        if name != self.cfg.game.window_title:
+            save_config(replace(self.cfg, game=replace(self.cfg.game, window_title=name)))
+            self.reload()
+        return name
+
     def save_session_minutes(self, minutes: int) -> None:
         if minutes < 0:
-            raise ValueError("the time limit must be 0 (forever) or more minutes")
+            raise ValueError("时间限制只能是 0（不限）或更多分钟")
         self.reload()
         if minutes != self.cfg.game.session_minutes:  # saving rewrites the file; skip if unchanged
             save_config(replace(self.cfg, game=replace(self.cfg.game, session_minutes=minutes)))
@@ -185,9 +227,9 @@ class Presenter:
         try:
             threshold = float(value)
         except ValueError:
-            raise ValueError(f"{value.strip() or 'empty'} is not a number") from None
+            raise ValueError(f"{value.strip() or '空'}不是数字") from None
         if not 0.0 < threshold <= 1.0:
-            raise ValueError("must be more than 0 and at most 1")
+            raise ValueError("必须大于 0，且不超过 1")
         self.reload()
         save_config(replace(self.cfg, audio=replace(self.cfg.audio, bite_threshold=threshold)))
         self.reload()
@@ -220,13 +262,13 @@ class Presenter:
         try:
             engine = self._build_engine(self.cfg, window, preview_s=PREVIEW_S, zone=self.zone)
         except Exception as e:
-            self._failures.put(f"Cannot start: {e}")
+            self._failures.put(f"无法开始：{e}")
             return
         self._thread = EngineThread(engine)
         self._thread.start()
         self.state = State.IDLE.name
-        self.did = "Started"
-        self.next = "Casting"
+        self.did = "已开始"
+        self.next = "准备抛竿"
 
     def stop(self) -> None:
         if self._thread is not None:
@@ -271,8 +313,8 @@ class Presenter:
             except queue.Empty:
                 break
         return View(
-            self.state, self.did, self.next, self.stats, self.preview, self.running,
-            lines, self.trace,
+            state_label(self.state), self.did, self.next, self.stats, self.preview,
+            self.running, lines, self.trace,
         )  # fmt: skip
 
     def _add_scores(self, event: ev.Scores) -> None:
@@ -298,14 +340,14 @@ class Presenter:
                 self.stats = event.as_line()
             case ev.Paused(reason=reason):
                 self._before_pause = (self.state, self.did, self.next)
-                self.state, self.did, self.next = State.PAUSED.name, f"Paused: {reason}", "Waiting"
+                self.state, self.did, self.next = State.PAUSED.name, f"暂停：{reason}", "等待"
             case ev.Resumed(state=state):
                 if self._before_pause is not None and self._before_pause[0] == state.name:
                     self.state, self.did, self.next = self._before_pause
                 else:
-                    self.state, self.did, self.next = state.name, "Resumed", "Carrying on"
+                    self.state, self.did, self.next = state.name, "已继续", "继续钓"
                 self._before_pause = None
             case ev.Stopped(reason=reason):
-                self.state, self.did, self.next = State.STOPPED.name, f"Stopped ({reason})", "Idle"
+                self.state, self.did, self.next = State.STOPPED.name, f"已停止（{reason}）", "空闲"
             case ev.Error(message=message):
-                self.did = f"Error: {message}"
+                self.did = f"出错：{message}"

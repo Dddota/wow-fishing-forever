@@ -13,8 +13,8 @@ _STDERR_FORMAT = "<level>{level: <7}</level> {message}"
 _FILE_FORMAT = "{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <7} | {name}:{line} | {message}"
 
 app = typer.Typer(
-    name="wowfish",
-    help="A fishing bot for World of Warcraft: Forever.",
+    name="uu-boost",
+    help="Local game utility.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -22,7 +22,7 @@ app = typer.Typer(
 
 def _version_callback(value: bool) -> None:
     if value:
-        typer.echo(f"wowfish {__version__}")
+        typer.echo(f"uu-boost {__version__}")
         raise typer.Exit()
 
 

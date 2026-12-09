@@ -74,25 +74,25 @@ class _Picker:
         colors = tb.Style().colors
         self._plain, self._accent = colors.bg, colors.success
 
-        top = self.top = tb.Toplevel(title="Pick the game window")
+        top = self.top = tb.Toplevel(title="选择游戏窗口")
         top.transient(parent.winfo_toplevel())
         top.protocol("WM_DELETE_WINDOW", lambda: self._finish(None))
         top.bind("<Escape>", lambda _e: self._finish(None))
         top.bind("<Return>", lambda _e: self._use())
-        tb.Label(top, text="Pick your World of Warcraft client").pack(
+        tb.Label(top, text="请选择你的魔兽世界客户端").pack(
             anchor="w", padx=12, pady=(12, 6)
         )
 
         buttons = tb.Frame(top)
         buttons.pack(side="bottom", fill="x", padx=12, pady=12)
         self._use_button = tb.Button(
-            buttons, text="Use this window", command=self._use, bootstyle="success"
+            buttons, text="用这个窗口", command=self._use, bootstyle="success"
         )
         self._use_button.pack(side="right")
         tb.Button(
-            buttons, text="Cancel", command=lambda: self._finish(None), bootstyle="secondary"
+            buttons, text="取消", command=lambda: self._finish(None), bootstyle="secondary"
         ).pack(side="right", padx=6)
-        tb.Button(buttons, text="Refresh", command=self._refresh, bootstyle="secondary").pack(
+        tb.Button(buttons, text="刷新", command=self._refresh, bootstyle="secondary").pack(
             side="left"
         )
 
@@ -138,7 +138,7 @@ class _Picker:
             child.destroy()
         self._cards, self._snapshots, self._icons = [], [], []
         if not found:
-            tb.Label(self._grid, text="No windows found. Start the game, then press Refresh.").grid(
+            tb.Label(self._grid, text="没找到窗口。先启动游戏，再点刷新。").grid(
                 padx=8, pady=24
             )
         for i, choice in enumerate(found):
@@ -148,7 +148,7 @@ class _Picker:
             )
             card.grid(row=i // COLUMNS, column=i % COLUMNS, padx=4, pady=4, sticky="n")
             snapshot = tb.Label(
-                card, image=self._blank, text="no preview", compound="center", anchor="center"
+                card, image=self._blank, text="无预览", compound="center", anchor="center"
             )
             snapshot.pack(padx=4, pady=(4, 2))
             title = tb.Label(
@@ -288,7 +288,7 @@ def pick_window(
     except (NotSupported, OSError) as e:
         from ttkbootstrap.dialogs import Messagebox
 
-        Messagebox.show_error(str(e), title="Cannot list the windows", parent=parent)
+        Messagebox.show_error(str(e), title="无法列出窗口", parent=parent)
         on_done(None)
         return
     _Picker(parent, on_done, choices, found)

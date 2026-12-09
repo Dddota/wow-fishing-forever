@@ -44,6 +44,8 @@ class ConfigError(Exception):
 
 @dataclass(frozen=True)
 class GameConfig:
+    # The window's own title: what the taskbar, Alt-Tab and the window list show.
+    window_title: str = "UU加速器"
     cast_key: str = "1"
     interact_key: str = "f"
     session_minutes: int = 0
@@ -200,7 +202,7 @@ def load_config(path: Path | None = None) -> tuple[Config, list[str]]:
     if not path.exists():
         return Config(game=GameConfig(), vision=VisionConfig(), audio=AudioConfig()), []
     try:
-        raw = tomllib.loads(path.read_text())
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as e:
         m = _LINE_RE.search(str(e))
         raise ConfigError(path, str(e), int(m.group(1)) if m else None) from e
@@ -221,7 +223,9 @@ def load_config(path: Path | None = None) -> tuple[Config, list[str]]:
 
 def save_config(cfg: Config, path: Path | None = None) -> None:
     path = path or paths.config_file()
-    path.write_text(to_toml(cfg))
+    # UTF-8 explicitly: the file may hold a non-ASCII window_title, and Windows' default
+    # encoding would corrupt it on the way out.
+    path.write_text(to_toml(cfg), encoding="utf-8")
 
 
 def _build_section(
@@ -258,6 +262,11 @@ def _validate(path: Path, cfg: Config) -> None:
         if not ok:
             raise ConfigError(path, f"{key} {rule}")
 
+    check(
+        bool(cfg.game.window_title.strip()) and len(cfg.game.window_title) <= 80,
+        "game.window_title",
+        "must be 1 to 80 characters and not blank",
+    )
     check(cfg.game.session_minutes >= 0, "game.session_minutes", "must be 0 (forever) or positive")
     q = cfg.game.quit_key
     check(not q or is_supported_key(q), "game.quit_key", "must be empty or a supported key name")

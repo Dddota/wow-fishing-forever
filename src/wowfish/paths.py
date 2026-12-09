@@ -11,7 +11,7 @@ from pathlib import Path
 
 import platformdirs
 
-APP_NAME = "wowfish"
+APP_NAME = "uu-boost"
 
 
 def _home() -> Path | None:
@@ -26,17 +26,23 @@ def _ensure(p: Path) -> Path:
 
 def config_dir() -> Path:
     home = _home()
-    return _ensure(home / "config" if home else Path(platformdirs.user_config_dir(APP_NAME)))
+    return _ensure(
+        home / "config" if home else Path(platformdirs.user_config_dir(APP_NAME, appauthor=False))
+    )
 
 
 def cache_dir() -> Path:
     home = _home()
-    return _ensure(home / "cache" if home else Path(platformdirs.user_cache_dir(APP_NAME)))
+    return _ensure(
+        home / "cache" if home else Path(platformdirs.user_cache_dir(APP_NAME, appauthor=False))
+    )
 
 
 def log_dir() -> Path:
     home = _home()
-    return _ensure(home / "log" if home else Path(platformdirs.user_log_dir(APP_NAME)))
+    return _ensure(
+        home / "log" if home else Path(platformdirs.user_log_dir(APP_NAME, appauthor=False))
+    )
 
 
 def config_file() -> Path:
@@ -44,4 +50,4 @@ def config_file() -> Path:
 
 
 def log_file() -> Path:
-    return log_dir() / "wowfish.log"
+    return log_dir() / "uu-boost.log"

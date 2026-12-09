@@ -1,6 +1,6 @@
 """Fish tab. Left: Start/Stop, the live picture of the game with the search zone on it, and the
-Scores graph (the clip scores of the current cast). Right: the state, what the bot did and will
-do next, the stats, and the event log down the rest of the height."""
+Scores graph (the clip scores of the current cast). Right: the state, what the bot did and will do
+next, the stats, and the event log down the rest of the height."""
 
 from __future__ import annotations
 
@@ -12,9 +12,8 @@ from wowfish.gui.score_graph import ScoreGraph
 from wowfish.gui.window_picker import pick_window
 
 ZONE_NOTE = (
-    "Ensure that the gear icon is positioned inside the yellow zone by looking at the water "
-    "where the bobber will land, and then, don't move your camera. Shrinking the icon detection "
-    "zone finds the gear faster. You can shrink it by dragging the corners."
+    "把镜头对准鱼漂将要落下的那片水面，确认金色齿轮落在黄框里面，然后别再动镜头。"
+    "把检测框缩小一点它找齿轮会更快——拖动框角就能缩。"
 )
 
 LEFT_SHARE, RIGHT_SHARE = 3, 2  # how extra window width is split: picture side, log side
@@ -49,11 +48,11 @@ class FishPage:
         top = tb.Frame(left)
         top.grid(row=0, column=0, sticky="ew", pady=(0, 8))
         self.start = tb.Button(
-            top, text="Start", command=self._start, bootstyle="success", width=10
+            top, text="开始", command=self._start, bootstyle="success", width=10
         )
         self.start.pack(side="left")
         self.stop = tb.Button(
-            top, text="Stop", command=self.p.stop, bootstyle="danger", width=10, state="disabled"
+            top, text="停止", command=self.p.stop, bootstyle="danger", width=10, state="disabled"
         )
         self.stop.pack(side="left", padx=6)
         self.blockers = tb.Label(top, text="", bootstyle="warning")
@@ -73,7 +72,7 @@ class FishPage:
 
         right.columnconfigure(0, weight=1)
         right.rowconfigure(4, weight=1)
-        self.state = tb.Label(right, text="IDLE", bootstyle="@secondary", padding=(8, 2))
+        self.state = tb.Label(right, text="空闲", bootstyle="@secondary", padding=(8, 2))
         self.state.grid(row=0, column=0, sticky="w")
         self.did = tb.Label(
             right, text="", font=("TkDefaultFont", 13, "bold"), justify="left", width=STATUS_CHARS
@@ -98,21 +97,21 @@ class FishPage:
     def _start(self) -> None:
         reasons = self.p.prerequisites(request=True)
         if reasons:
-            self.blockers.configure(text="; ".join(reasons))
+            self.blockers.configure(text="；".join(reasons))
             return
         self.blockers.configure(text="")
         pick_window(self.frame, self._start_with)
 
     def _start_with(self, window: Any) -> None:
         if window is None:
-            self.blockers.configure(text="No window picked")
+            self.blockers.configure(text="没有选择窗口")
             return
         self.p.start(window)
 
     def render(self, view: View) -> None:
         self.state.configure(text=view.state)
-        self.did.configure(text=f"Did: {view.did}")
-        self.next.configure(text=f"Next: {view.next}")
+        self.did.configure(text=f"做了：{view.did}")
+        self.next.configure(text=f"接着：{view.next}")
         self.stats.configure(text=view.stats)
         self.start.configure(state="disabled" if view.running else "normal")
         self.stop.configure(state="normal" if view.running else "disabled")

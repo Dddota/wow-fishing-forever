@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import gc
 
-from wowfish import __version__
 from wowfish.gui.fish_page import FishPage
 from wowfish.gui.presenter import Presenter
 from wowfish.gui.setup_page import SetupPage
@@ -19,14 +18,14 @@ class App:
 
         self.p = presenter or Presenter()
         self.root = tb.Window(
-            themename="bootstrap-dark", title=f"wowfish {__version__}", minsize=(900, 760)
+            themename="bootstrap-dark", title=self.p.cfg.game.window_title, minsize=(900, 760)
         )
         nb = tb.Notebook(self.root)
         nb.pack(fill="both", expand=True, padx=8, pady=8)
         self.setup = SetupPage(nb, self.p)
         self.fish = FishPage(nb, self.p)
-        nb.add(self.setup.frame, text="Setup")
-        nb.add(self.fish.frame, text="Fish")
+        nb.add(self.setup.frame, text="设置")
+        nb.add(self.fish.frame, text="钓鱼")
         if not self.p.prerequisites():
             nb.select(1)
         # Open larger than the least the widgets ask for, so the game view has room. Sizes are

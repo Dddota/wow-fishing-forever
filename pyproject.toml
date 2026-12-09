@@ -25,7 +25,7 @@ dependencies = [
 train = []
 
 [project.scripts]
-wowfish = "wowfish.cli:main"
+uu-boost = "wowfish.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/rsamf/wow-fishing-forever"
