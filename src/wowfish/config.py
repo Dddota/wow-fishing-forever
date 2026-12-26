@@ -46,6 +46,9 @@ class ConfigError(Exception):
 class GameConfig:
     # The window's own title: what the taskbar, Alt-Tab and the window list show.
     window_title: str = "UU加速器"
+    # "" = use window_title; "startup" = pick another name from a pool of ordinary software
+    # every launch; "weekly" = pick one and keep it for seven days.
+    title_rotate: str = ""
     cast_key: str = "1"
     interact_key: str = "f"
     session_minutes: int = 0
@@ -78,6 +81,9 @@ class RunConfig:
     key_hold_ms: int = 60
     lure_cast_s: float = 6.0
     background: bool = False  # fish while another window has focus, borrowing it per fish
+    # A short cue each time focus is borrowed, so a person working elsewhere knows those few
+    # seconds of keystrokes are going to the game.
+    focus_beep: bool = False
 
 
 @dataclass(frozen=True)

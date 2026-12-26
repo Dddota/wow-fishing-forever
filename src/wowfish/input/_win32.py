@@ -80,13 +80,31 @@ class Win32InputDevice:
     # -- focus ------------------------------------------------------------------------------
 
     def _set_foreground(self, hwnd: int) -> None:
-        """SetForegroundWindow, and once more after an Alt tap when Windows turns it down: it
-        only lets a process that just received input change the foreground window."""
+        """Bring `hwnd` to the front. Windows only lets a process that just received input change
+        the foreground window, and the first plain call is often turned down: attach to the
+        foreground thread first, and failing that tap Alt (which counts as user input) and retry."""
         u = self._u
         u.SetForegroundWindow.argtypes = [wintypes.HWND]
         u.SetForegroundWindow(hwnd)
         if int(u.GetForegroundWindow() or 0) == int(hwnd):
             return
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.GetCurrentThreadId.restype = wintypes.DWORD
+        u.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        u.GetWindowThreadProcessId.restype = wintypes.DWORD
+        u.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+        front = u.GetForegroundWindow()
+        if front:
+            other = u.GetWindowThreadProcessId(front, None)
+            mine = kernel32.GetCurrentThreadId()
+            if other and mine and other != mine:
+                u.AttachThreadInput(mine, other, True)
+                u.SetForegroundWindow(hwnd)
+                u.AttachThreadInput(mine, other, False)
+                if int(u.GetForegroundWindow() or 0) == int(hwnd):
+                    return
+
         for flags in (0, KEYEVENTF_KEYUP):
             inp = _INPUT(type=INPUT_KEYBOARD)
             inp.u.ki = _KEYBDINPUT(VK_MENU, 0, flags, 0, 0)

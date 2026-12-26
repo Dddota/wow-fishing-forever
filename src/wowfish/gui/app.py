@@ -17,8 +17,16 @@ class App:
         import ttkbootstrap as tb
 
         self.p = presenter or Presenter()
+        from wowfish import appmeta
+
+        icon = appmeta.icon_file()
         self.root = tb.Window(
-            themename="bootstrap-dark", title=self.p.cfg.game.window_title, minsize=(900, 760)
+            themename="bootstrap-dark",
+            title=appmeta.window_title(self.p.cfg.game.window_title),
+            # ttkbootstrap gives the window its own brand icon unless told otherwise: "" means
+            # "keep yours", a path means "use this one" (a .ico becomes wm_iconbitmap on Windows).
+            iconphoto=str(icon) if icon is not None else "",
+            minsize=(900, 760),
         )
         nb = tb.Notebook(self.root)
         nb.pack(fill="both", expand=True, padx=8, pady=8)

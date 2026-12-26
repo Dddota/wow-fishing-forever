@@ -50,7 +50,7 @@ def probe_system() -> ProbeResult:
     detail = (
         f"{platform.system()} {platform.machine()}, "
         f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}, "
-        f"uu-boost {__version__}, log {paths.log_file()}"
+        f"uu-boost {__version__}, logs in {paths.log_dir()}"
     )
     return ProbeResult("system", "ok", detail)
 

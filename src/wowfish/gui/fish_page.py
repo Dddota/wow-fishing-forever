@@ -55,6 +55,9 @@ class FishPage:
             top, text="停止", command=self.p.stop, bootstyle="danger", width=10, state="disabled"
         )
         self.stop.pack(side="left", padx=6)
+        tb.Button(
+            top, text="换窗口", command=self._repick, bootstyle="secondary", width=8
+        ).pack(side="left")
         self.blockers = tb.Label(top, text="", bootstyle="warning")
         self.blockers.pack(side="left", padx=6)
         self.picture = LivePicture(left, self.p.set_zone, self.p.zone)
@@ -95,6 +98,19 @@ class FishPage:
             label.configure(wraplength=max(width - 4, 100))
 
     def _start(self) -> None:
+        reasons = self.p.prerequisites(request=True)
+        if reasons:
+            self.blockers.configure(text="；".join(reasons))
+            return
+        self.blockers.configure(text="")
+        remembered = self.p.find_last_window()
+        if remembered is not None:
+            self._start_with(remembered)
+            return
+        pick_window(self.frame, self._start_with)
+
+    def _repick(self) -> None:
+        """Choose the window by hand, even when one from last time is remembered."""
         reasons = self.p.prerequisites(request=True)
         if reasons:
             self.blockers.configure(text="；".join(reasons))

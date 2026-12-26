@@ -11,6 +11,7 @@ from typing import Any
 from loguru import logger
 
 from wowfish.audio import AudioUnavailable
+from wowfish import state
 from wowfish.config import Config, load_config, save_config
 from wowfish.engine import events as ev
 from wowfish.engine.state import State
@@ -145,9 +146,9 @@ class Presenter:
         self.preview: ev.Preview | None = None
         self._before_pause: tuple[str, str, str] | None = None
         self.trace = ScoreTrace()
-        # Where the bot looks for the gear. Dragged on the live picture; kept until the app
-        # closes, never saved.
-        self.zone: Region = FULL
+        # Where the bot looks for the gear. Dragged on the live picture, and remembered across
+        # sessions so a run does not have to be re-outlined every time.
+        self.zone: Region = state.last_zone() or FULL
 
     # -- config -----------------------------------------------------------------------------
 
@@ -170,6 +171,34 @@ class Presenter:
         )
         save_config(replace(self.cfg, game=game))
         self.reload()
+
+    def save_title_rotate(self, mode: str) -> None:
+        """How the window title changes ("", "startup", "weekly"); used from the next launch."""
+        self.reload()
+        if mode != self.cfg.game.title_rotate:
+            save_config(replace(self.cfg, game=replace(self.cfg.game, title_rotate=mode)))
+            self.reload()
+
+    def save_timeouts(self, icon: str, cast: str, loot: str) -> tuple[float, float, float]:
+        """Check and save the three waits (seconds); the bot uses them from the next Start."""
+        try:
+            icon_s, cast_s, loot_s = float(icon), float(cast), float(loot)
+        except ValueError:
+            raise ValueError("超时必须填数字，单位是秒") from None
+        for name, value in (("等齿轮", icon_s), ("等咬钩", cast_s), ("等收杆", loot_s)):
+            if value <= 0:
+                raise ValueError(f"{name}的时间必须大于 0")
+        self.reload()
+        run = replace(
+            self.cfg.run,
+            icon_timeout_s=icon_s,
+            cast_timeout_s=cast_s,
+            loot_timeout_s=loot_s,
+        )
+        if run != self.cfg.run:
+            save_config(replace(self.cfg, run=run))
+            self.reload()
+        return icon_s, cast_s, loot_s
 
     def save_window_title(self, title: str) -> str:
         """Save the window's own title and return it, so the caller can retitle the window."""
@@ -197,6 +226,13 @@ class Presenter:
         self.reload()
         if on != self.cfg.run.background:
             save_config(replace(self.cfg, run=replace(self.cfg.run, background=on)))
+            self.reload()
+
+    def save_focus_beep(self, on: bool) -> None:
+        """Whether a short cue plays when focus is borrowed; used from the next Start."""
+        self.reload()
+        if on != self.cfg.run.focus_beep:
+            save_config(replace(self.cfg, run=replace(self.cfg.run, focus_beep=on)))
             self.reload()
 
     def audio_devices(self) -> list[Any]:
@@ -255,9 +291,35 @@ class Presenter:
     def running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
+    def find_last_window(self) -> Any | None:
+        """The window used last time, if it is open now; None means ask the user instead."""
+        from wowfish.capture.choices import window_choices
+
+        title, app = state.last_window()
+        if not title:
+            return None
+        try:
+            choices = window_choices()
+        except Exception:
+            return None
+        for choice in choices:
+            if choice.window.title == title and (not app or choice.app == app):
+                return choice.window
+        for choice in choices:
+            if choice.window.title == title:
+                return choice.window
+        if app:
+            for choice in choices:
+                if choice.app == app:
+                    return choice.window
+        return None
+
     def start(self, window: Any) -> None:
         if self.running:
             return
+        from wowfish import logfile
+
+        logfile.open_()  # one log file per run, so a session's noise does not pile up
         self.reload()
         try:
             engine = self._build_engine(self.cfg, window, preview_s=PREVIEW_S, zone=self.zone)
@@ -266,6 +328,9 @@ class Presenter:
             return
         self._thread = EngineThread(engine)
         self._thread.start()
+        from wowfish.capture.choices import app_name
+
+        state.remember_window(window.title, app_name(window))
         self.state = State.IDLE.name
         self.did = "已开始"
         self.next = "准备抛竿"
@@ -277,6 +342,7 @@ class Presenter:
     def set_zone(self, zone: Region) -> None:
         """Look for the gear only inside `zone`; a running bot uses it from its next look."""
         self.zone = zone
+        state.remember_zone(zone)
         if self._thread is not None:
             self._thread.engine.set_zone(zone)
 

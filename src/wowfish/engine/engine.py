@@ -42,7 +42,7 @@ RESWEEP_AFTER_TIMEOUTS = 2  # icon timeouts in a row before the next cast measur
 JUMP_LANDING_S = (1.0, 1.5)  # Fishing cannot be cast mid-air; wait this long after a jump
 QUIT_WAIT_S = 30.0  # away from an inn, /quit counts down 20 s before the game closes
 MEASURE_AFTER_S = 1.5  # the bobber needs this long to land; no icon is measured sooner
-FOCUS_WAIT_S = 1.0  # how long a focus request gets before it counts as turned down
+FOCUS_WAIT_S = 3.0  # how long a focus request gets before it counts as turned down
 QUIT_TRIES = 3  # quit key presses before giving up on closing the game
 BUSY = (State.CASTING, State.WAIT_BITE, State.INTERACT)  # a cast in hand
 
@@ -203,7 +203,12 @@ class FishingEngine:
 
         if self.state is State.IDLE:
             if not self._ready_to_press():
-                self._pause(State.IDLE)
+                if background:
+                    # Fishing in the background: a refused focus request is not the user's cue
+                    # to come back. Wait a moment and ask again instead of stalling forever.
+                    self._sleep(0.5)
+                else:
+                    self._pause(State.IDLE)
                 return
             self._cast(now)
         elif self.state is State.CASTING:
@@ -230,7 +235,10 @@ class FishingEngine:
             return
         self._resume_state = resume
         self.state = State.PAUSED
-        reason = f"{self.window.title} 不是当前窗口，点一下游戏窗口"
+        if self.cfg.run.background:
+            reason = f"切不到「{self.window.title}」的前台，点一下游戏窗口"
+        else:
+            reason = f"{self.window.title} 不是当前窗口，点一下游戏窗口"
         self._emit(ev.Paused(self._t(), reason))
 
     def _borrow_focus(self) -> bool:
@@ -247,7 +255,19 @@ class FishingEngine:
             self._sleep(TICK_S)
         if not self._borrowed:
             self._borrowed, self._focus_token = True, token
+            self._focus_beep()
         return True
+
+    def _focus_beep(self) -> None:
+        """A short cue that focus is being taken, so nobody types into the game by accident."""
+        if not self.cfg.run.focus_beep:
+            return
+        try:
+            import winsound
+
+            winsound.PlaySound("SystemAsterisk", winsound.SND_ALIAS | winsound.SND_ASYNC)
+        except Exception:  # no sound scheme, or not Windows: never worth stopping a run for
+            pass
 
     def _return_focus(self) -> None:
         """Hand focus back to the window it was borrowed from, unless the user has moved on."""
@@ -410,7 +430,11 @@ class FishingEngine:
             if self._stop:
                 return
             if not self._ready_to_press():
-                self._pause(State.WAIT_BITE)
+                if self.cfg.run.background:
+                    # The fish is gone either way; drop it and recast rather than stalling.
+                    self._miss("切不到游戏前台，这条鱼放了")
+                else:
+                    self._pause(State.WAIT_BITE)
                 return
             key = self.cfg.game.interact_key
             self._press(key, "bite")
@@ -759,10 +783,14 @@ def build_engine(
         return IconMatcher(template_for_size(templates, size), cfg.vision.match_width)
 
     detector = detector_for(cfg.audio)
+    # Always read the screen, never the window's own pixels: PrintWindow hands back a blank
+    # frame for a DirectX game that is not focused, so the gear is never found while fishing
+    # in the background. This costs one requirement that the window version did not have:
+    # the game must stay visible on screen, it just does not need to be the focused window.
     return FishingEngine(
         cfg,
         window,
-        capturer=get_capturer(window, own_pixels=cfg.run.background),
+        capturer=get_capturer(window, own_pixels=False),
         input_device=get_input_device(window),
         audio_source=ThreadedSource(open_game_audio(window, cfg.audio.device)),
         detector=detector,

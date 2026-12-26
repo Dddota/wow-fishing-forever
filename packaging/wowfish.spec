@@ -7,6 +7,13 @@ Build with: uv run pyinstaller --clean --noconfirm packaging/wowfish.spec
 
 from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
+import os
+
+# The build sets these, so one spec serves any name and icon: make.bat picks a desktop shortcut
+# and passes its name and extracted icon through the environment.
+APP_NAME = os.environ.get("RIVER_APP_NAME") or "River Helper"
+APP_ICON = os.environ.get("RIVER_APP_ICON") or None
+
 datas, binaries, hiddenimports = [], [], []
 # importlib.metadata.version("wowfish") needs the dist-info inside the bundle.
 datas += copy_metadata("wowfish")
@@ -61,9 +68,10 @@ gui_exe = EXE(
     g.binaries,
     g.datas,
     [],
-    name="wowfish-gui",
+    name=APP_NAME,
     debug=False,
     strip=False,
     upx=False,
     console=False,
+    icon=APP_ICON,
 )

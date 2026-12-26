@@ -3,6 +3,9 @@
 [game]
 # The window's own title: what the taskbar and Alt-Tab show.
 window_title = "UU加速器"
+# "" = use window_title as written. "startup" = a different ordinary-looking name each launch.
+# "weekly" = one name, replaced every seven days. Camouflage only; it defeats nothing.
+title_rotate = ""
 # Keybind for the Fishing ability on your action bar.
 cast_key = "1"
 # Keybind for Interact With Target (Options > Keybindings > Targeting).
@@ -53,6 +56,9 @@ lure_cast_s = 6.0
 # front, presses Interact, loots, casts again and gives focus back. Needs "Sound in Background"
 # on in the game. false = the bot pauses whenever the game is not the focused window.
 background = false
+# true = a short beep each time the bot takes focus for a keystroke, so you know the next
+# second or two of typing is going to the game. Only fires when background is on.
+focus_beep = false
 
 [behavior]
 # Variations so the bot does not keep the exact same rhythm. All of them are off by default.

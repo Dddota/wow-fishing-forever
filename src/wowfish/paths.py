@@ -49,5 +49,10 @@ def config_file() -> Path:
     return config_dir() / "config.toml"
 
 
+def state_file() -> Path:
+    """What the last session used (the game window, the search box); not user settings."""
+    return config_dir() / "last_session.json"
+
+
 def log_file() -> Path:
     return log_dir() / "uu-boost.log"
